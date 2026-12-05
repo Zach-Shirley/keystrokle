@@ -31,6 +31,8 @@ interface Game {
   current: string[];
   slot: number;
   status: Status;
+  /** Local date this game belongs to. */
+  day: Date;
 }
 
 const state = {
@@ -78,11 +80,11 @@ function newGame(mode: Mode): Game {
     const rows = save?.rows ?? [];
     const won = rows.some((r) => r.marks.every((m) => m === "exact"));
     const status: Status = won ? "won" : rows.length >= MAX_GUESSES ? "lost" : "playing";
-    return { mode, answer, rows, status, ...freshRow(rows) };
+    return { mode, answer, rows, status, day: d, ...freshRow(rows) };
   }
   const answer = randomAnswer(Math.random, state.practiceAnswer);
   state.practiceAnswer = answer;
-  return { mode, answer, rows: [], status: "playing", ...freshRow([]) };
+  return { mode, answer, rows: [], status: "playing", day: today(), ...freshRow([]) };
 }
 
 // ---------- actions ----------
@@ -100,7 +102,15 @@ function typeChar(ch: string): void {
 function backspace(): void {
   const g = state.game;
   if (g.status !== "playing") return;
-  if (g.current[g.slot] === "" && g.slot > 0) g.slot -= 1;
+  if (g.current[g.slot] === "" && g.slot > 0) {
+    // Step left past slots holding a carried-forward green, so Backspace never erases one.
+    const last = g.rows[g.rows.length - 1];
+    const lockedGreen = (i: number) => !!last && last.marks[i] === "exact" && g.current[i] === [...last.guess][i];
+    let i = g.slot - 1;
+    while (i > 0 && lockedGreen(i)) i -= 1;
+    if (lockedGreen(i)) return;
+    g.slot = i;
+  }
   g.current[g.slot] = "";
   render();
 }
@@ -122,6 +132,12 @@ function selectSlot(i: number): void {
 function submit(): void {
   const g = state.game;
   if (g.status !== "playing") return;
+  if (g.mode === "daily" && dateKey(today()) !== dateKey(g.day)) {
+    // Midnight passed while the tab stayed open: never score against yesterday's answer.
+    setMode("daily");
+    toast("A new day: here is today's puzzle");
+    return;
+  }
   const missing = g.current.findIndex((c) => c === "");
   if (missing !== -1) {
     g.slot = missing;
@@ -137,7 +153,7 @@ function submit(): void {
   else if (g.rows.length >= MAX_GUESSES) g.status = "lost";
   Object.assign(g, freshRow(g.rows));
   if (g.mode === "daily") {
-    const d = today();
+    const d = g.day;
     saveDaily({ date: dateKey(d), rows: g.rows, done: g.status !== "playing" });
     if (g.status !== "playing") {
       saveStats(recordResult(loadStats(), dateKey(d), yesterdayKey(d), g.status === "won", g.rows.length));
@@ -358,11 +374,13 @@ function openDialog(kind: "help" | "stats"): void {
   else dlg.append(...statsContent());
   overlay.append(dlg);
   document.body.append(overlay);
+  app.inert = true; // keep focus and clicks out of the page behind the dialog
   close.focus();
 }
 
 function closeDialog(): void {
   document.querySelector(".overlay")?.remove();
+  app.inert = false;
   if (!hasSeenHelp()) markHelpSeen();
 }
 

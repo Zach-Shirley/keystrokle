@@ -42,3 +42,14 @@ describe("share", () => {
     expect(shareText({ label: "practice", rows, won: false, maxGuesses: 6, url: "u" })).toMatch(/^Keystrokle practice X\/6/);
   });
 });
+
+import { validRow } from "../src/storage";
+describe("save validation", () => {
+  it("rejects malformed rows", () => {
+    expect(validRow({ guess: "Paris", marks: ["exact", "exact", "exact", "exact", "exact"] })).toBe(true);
+    expect(validRow(null)).toBe(false);
+    expect(validRow({ guess: "ABCDE" })).toBe(false);
+    expect(validRow({ guess: "abc", marks: ["far", "far", "far"] })).toBe(false);
+    expect(validRow({ guess: "abcde", marks: ["far", "far", "far", "far", "nope"] })).toBe(false);
+  });
+});

@@ -48,7 +48,26 @@ export function emptyStats(): Stats {
 }
 
 export function loadStats(): Stats {
-  return { ...emptyStats(), ...(read<Stats>(STATS_KEY) ?? {}) };
+  const raw = read<Partial<Stats>>(STATS_KEY);
+  const s = { ...emptyStats(), ...(raw && typeof raw === "object" ? raw : {}) };
+  if (!s.dist || typeof s.dist !== "object") s.dist = {};
+  for (const k of ["played", "wins", "streak", "maxStreak"] as const) if (typeof s[k] !== "number") s[k] = 0;
+  return s;
+}
+
+const MARK_SET = new Set(["exact", "case", "near1", "near2", "far"]);
+
+/** True if a saved row is well formed (5-char guess, 5 known marks). */
+export function validRow(r: unknown): r is Row {
+  if (!r || typeof r !== "object") return false;
+  const row = r as Row;
+  return (
+    typeof row.guess === "string" &&
+    [...row.guess].length === 5 &&
+    Array.isArray(row.marks) &&
+    row.marks.length === 5 &&
+    row.marks.every((m) => MARK_SET.has(m))
+  );
 }
 
 export function saveStats(s: Stats): void {
@@ -78,7 +97,9 @@ export function liveStreak(s: Stats, today: string, yesterday: string): number {
 
 export function loadDaily(date: string): DailySave | null {
   const d = read<DailySave>(DAILY_KEY);
-  return d && d.date === date ? d : null;
+  if (!d || typeof d !== "object" || d.date !== date) return null;
+  if (!Array.isArray(d.rows) || !d.rows.every(validRow)) return null; // corrupt save: start fresh
+  return d;
 }
 
 export function saveDaily(d: DailySave): void {

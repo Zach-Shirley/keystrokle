@@ -505,3 +505,47 @@ code {
     animation: none;
   }
 }
+
+/* Quality pass: flex children must not shrink below their content (caused overlap on short screens). */
+.game > * {
+  flex-shrink: 0;
+}
+
+@media (max-height: 640px) and (orientation: portrait) {
+  :root {
+    --tile: min(58px, calc((100vw - 64px) / 5), 5.4dvh);
+  }
+  .game {
+    gap: 6px;
+  }
+  .legend {
+    font-size: 0.7rem;
+  }
+}
+
+/* Phone landscape: board on the left, keyboard on the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --u: min(40px, calc((50vw - 24px) / 12.5));
+    --kh: min(40px, calc(var(--u) * 1.1), 11dvh);
+    --tile: min(40px, 8.5dvh);
+  }
+  #app {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    max-width: none;
+  }
+  .top {
+    grid-column: 1 / -1;
+  }
+  .keyboard {
+    align-self: center;
+  }
+  .row {
+    gap: 4px;
+  }
+  .board {
+    gap: 4px;
+  }
+}
