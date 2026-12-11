@@ -77,7 +77,7 @@ The daily order is a fixed seeded shuffle, so everyone gets the same answer on t
 
 ## Verification
 
-**Automated (Vitest, 27 tests, `npm test`):**
+**Automated (Vitest, 28 tests, `npm test`):**
 - Keyboard graph: 45 keys and 90 characters, known neighbour sets (`g` borders `f h t y v b`, plus the edge keys `1 = q a z / ' ]`), symmetry, connectivity and known distances.
 - Feedback: exact, wrong-Shift, 1, 2 and 3+ marks, plus the absence of any wrong-slot signal.
 - Possible-key shading: starts at 90 characters, narrows to the ring around a probe, intersects across rows, and always keeps the true answer possible.

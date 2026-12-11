@@ -72,6 +72,11 @@ function freshRow(rows: Row[]): { current: string[]; slot: number } {
   return { current, slot: empty === -1 ? 0 : empty };
 }
 
+/** The daily on screen belongs to an earlier date (the tab stayed open past midnight). */
+function isStaleDaily(): boolean {
+  return state.game.mode === "daily" && dateKey(today()) !== dateKey(state.game.day);
+}
+
 function newGame(mode: Mode): Game {
   if (mode === "daily") {
     const d = today();
@@ -89,13 +94,21 @@ function newGame(mode: Mode): Game {
 
 // ---------- actions ----------
 
+/** True if slot i still holds a green carried forward from the previous row. */
+function isCarriedGreen(g: Game, i: number): boolean {
+  const last = g.rows[g.rows.length - 1];
+  return !!last && last.marks[i] === "exact" && g.current[i] === [...last.guess][i];
+}
+
 function typeChar(ch: string): void {
   const g = state.game;
   if (g.status !== "playing" || !isPlayable(ch)) return;
   g.current[g.slot] = ch;
-  // Jump to the next empty slot (skipping carried-forward greens); otherwise step right.
-  const nextEmpty = g.current.findIndex((c, i) => i > g.slot && c === "");
-  g.slot = nextEmpty !== -1 ? nextEmpty : Math.min(g.slot + 1, LEN - 1);
+  // Jump to the next empty slot; otherwise step right to the next slot that isn't a
+  // carried-forward green (landing on one would let Backspace erase it), or stay put.
+  let next = g.current.findIndex((c, i) => i > g.slot && c === "");
+  if (next === -1) next = g.current.findIndex((_, i) => i > g.slot && !isCarriedGreen(g, i));
+  if (next !== -1) g.slot = next;
   render();
 }
 
@@ -104,11 +117,9 @@ function backspace(): void {
   if (g.status !== "playing") return;
   if (g.current[g.slot] === "" && g.slot > 0) {
     // Step left past slots holding a carried-forward green, so Backspace never erases one.
-    const last = g.rows[g.rows.length - 1];
-    const lockedGreen = (i: number) => !!last && last.marks[i] === "exact" && g.current[i] === [...last.guess][i];
     let i = g.slot - 1;
-    while (i > 0 && lockedGreen(i)) i -= 1;
-    if (lockedGreen(i)) return;
+    while (i > 0 && isCarriedGreen(g, i)) i -= 1;
+    if (isCarriedGreen(g, i)) return;
     g.slot = i;
   }
   g.current[g.slot] = "";
@@ -132,7 +143,7 @@ function selectSlot(i: number): void {
 function submit(): void {
   const g = state.game;
   if (g.status !== "playing") return;
-  if (g.mode === "daily" && dateKey(today()) !== dateKey(g.day)) {
+  if (isStaleDaily()) {
     // Midnight passed while the tab stayed open: never score against yesterday's answer.
     setMode("daily");
     toast("A new day: here is today's puzzle");
@@ -160,7 +171,9 @@ function submit(): void {
     }
   }
   render();
-  if (g.status !== "playing" && g.mode === "daily") setTimeout(() => openDialog("stats"), 900);
+  if (g.status !== "playing" && g.mode === "daily") {
+    setTimeout(() => state.game === g && !dialogOpen() && openDialog("stats"), 900);
+  }
 }
 
 function setMode(mode: Mode): void {
@@ -199,7 +212,7 @@ function renderModes(): HTMLElement {
   const wrap = el("div", "modes");
   for (const m of ["daily", "practice"] as Mode[]) {
     const b = el("button", "mode-btn" + (g.mode === m ? " active" : ""), m === "daily" ? `Daily #${puzzleNumber(today())}` : "Practice");
-    b.onclick = () => g.mode !== m && setMode(m);
+    b.onclick = () => (g.mode !== m || (m === "daily" && isStaleDaily())) && setMode(m);
     wrap.append(b);
   }
   return wrap;
@@ -468,7 +481,7 @@ function statsContent(): HTMLElement[] {
 async function doShare(): Promise<void> {
   const g = state.game;
   const text = shareText({
-    label: g.mode === "daily" ? `#${puzzleNumber(today())}` : "practice",
+    label: g.mode === "daily" ? `#${puzzleNumber(g.day)}` : "practice",
     rows: g.rows,
     won: g.status === "won",
     maxGuesses: MAX_GUESSES,
@@ -533,6 +546,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "Enter") {
+    if (state.game.status !== "playing") return; // let Enter press Share / New puzzle
     e.preventDefault();
     submit();
   } else if (e.key === "Backspace") {
@@ -563,12 +577,8 @@ window.addEventListener("blur", () => {
 });
 
 // Roll the daily puzzle over if the tab stays open past midnight.
-let shownDay = dateKey(today());
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && dateKey(today()) !== shownDay) {
-    shownDay = dateKey(today());
-    if (state.game.mode === "daily") setMode("daily");
-  }
+  if (document.visibilityState === "visible" && isStaleDaily()) setMode("daily");
 });
 
 // ---------- boot ----------
