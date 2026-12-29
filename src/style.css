@@ -369,21 +369,18 @@ code {
   background: #56606f;
   box-shadow: inset 0 0 0 2px #8fa0b8;
 }
-/* A key this box has already tried, in the colour it earned. */
+/* A key this box has already tried: the colour it earned, dimmed so the lit keys stand out more. */
 .key.tried {
-  opacity: 0.85;
+  color: #e8e9ec;
 }
-.key.tried.m-near1,
-.key.tried.m-near2 {
-  background: var(--near1);
-  color: #1b1b1b;
+.key.tried.m-near1 {
+  background: #605322;
 }
 .key.tried.m-near2 {
-  background: var(--near2);
+  background: #623d22;
 }
 .key.tried.m-far {
-  background: #6b302d;
-  color: #e9c9c7;
+  background: #4b2524;
 }
 .key.tried.m-exact {
   background: var(--exact);
