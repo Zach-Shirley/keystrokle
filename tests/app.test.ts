@@ -53,3 +53,30 @@ describe("save validation", () => {
     expect(validRow({ guess: "abcde", marks: ["far", "far", "far", "far", "nope"] })).toBe(false);
   });
 });
+
+import { coachLine, type CoachView } from "../src/coach";
+describe("the line above the keyboard", () => {
+  const view = (over: Partial<CoachView> = {}): CoachView => ({
+    rows: [], current: ["", "", "", "", ""], slot: 0, left: 90, flipShift: false, shifted: false, touch: false, fresh: true, ...over,
+  });
+  const rows = [{ guess: "iArug", marks: score("iArug", "Paris") }];
+
+  it("starts a newcomer off with what to do, then says to check", () => {
+    expect(coachLine(view())).toBe("Type any 5 keys. The colours show how close each one is.");
+    expect(coachLine(view({ current: [..."hello"] }))).toBe("Press Enter to check.");
+    expect(coachLine(view({ current: [..."hello"], touch: true }))).toBe("Tap Enter to check.");
+  });
+
+  it("explains each colour in words when its box is chosen", () => {
+    const at = (slot: number, over = {}) => coachLine(view({ rows, slot, fresh: false, left: 9, ...over }));
+    expect(at(0)).toBe("Box 1: The answer is 2 keys from i. 9 possible.");
+    expect(at(1, { flipShift: true, shifted: true })).toBe("Box 2: A is the right key. Turn ⇧ Shift off.");
+    expect(at(2)).toBe("Box 3: r is right.");
+    expect(at(3)).toBe("Box 4: The answer is right next to u. 9 possible.");
+    expect(at(4)).toBe("Box 5: g is 3 or more keys away. 9 possible.");
+  });
+
+  it("tells a newcomer about the lit keys and the other boxes", () => {
+    expect(coachLine(view({ rows, left: 20 }))).toMatch(/Try a lit key, or click another box\.$/);
+  });
+});

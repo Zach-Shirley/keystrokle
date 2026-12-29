@@ -22,6 +22,7 @@ Keystrokle is a daily guessing game. It works like Wordle, with one big change: 
   | 🟥 Red | 3 or more keys away |
 
 - **Slots never talk to each other.** There is no "right character, wrong place" colour. Each slot only tells you about its own answer.
+- There is no rules page to read first. A line above the keyboard says what the last guess tells you about the chosen slot ("Box 1: The answer is right next to g"), and the keys you tried there keep the colour they earned. The **?** button has the full rules.
 - Select a slot (click or tap it, or use the arrow keys) and the on-screen keyboard dims every key that can no longer be that slot's answer. If the only live option needs Shift, the key gets a blue outline and its shifted character is highlighted.
 - Type on your real keyboard (Shift works) or use the on-screen one with its ⇧ Shift toggle. Enter submits and Backspace deletes. Slots you have already solved carry into the next row.
 - **Daily** gives everyone the same puzzle, which changes at local midnight. **Practice** gives unlimited random puzzles. **Share** copies an emoji grid that doesn't reveal the answer.
@@ -77,13 +78,14 @@ The daily order is a fixed seeded shuffle, so everyone gets the same answer on t
 
 ## Verification
 
-**Automated (Vitest, 28 tests, `npm test`):**
+**Automated (Vitest, 31 tests, `npm test`):**
 - Keyboard graph: 45 keys and 90 characters, known neighbour sets (`g` borders `f h t y v b`, plus the edge keys `1 = q a z / ' ]`), symmetry, connectivity and known distances.
 - Feedback: exact, wrong-Shift, 1, 2 and 3+ marks, plus the absence of any wrong-slot signal.
 - Possible-key shading: starts at 90 characters, narrows to the ring around a probe, intersects across rows, and always keeps the true answer possible.
 - Answers: all unique, all exactly five playable characters, at least a year's worth, and a real mix of capitals and symbols.
 - Daily seeding: local-date day numbers (including across a DST change), stable within a day, no repeats within one cycle, dates before the epoch, and a deterministic shuffle.
 - Stats and streaks (including a skipped day and a loss), plus share text that never contains the answer.
+- The line above the keyboard: what it says for each colour, for a new player and for touch.
 
 **Checked by hand in a browser** (Chromium-based in-app browser):
 - Desktop widths (about 660 px and 1280 px) and an emulated 375×812 phone.

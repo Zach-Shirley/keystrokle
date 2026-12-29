@@ -14,10 +14,12 @@ import {
   type Row,
 } from "./storage";
 import { shareText } from "./share";
+import { coachLine } from "./coach";
 
 /** Chosen from scripts/simulate.ts — see README "Why 6 guesses". */
 export const MAX_GUESSES = 6;
 const LEN = 5;
+const TOUCH = matchMedia("(pointer: coarse)").matches;
 
 const MARK_TAG: Record<Mark, string> = { exact: "", case: "⇧", near1: "1", near2: "2", far: "3+" };
 
@@ -129,6 +131,7 @@ function backspace(): void {
 function moveSlot(delta: number): void {
   const g = state.game;
   if (g.status !== "playing") return;
+  if (g.rows.length) markHelpSeen();
   g.slot = Math.max(0, Math.min(LEN - 1, g.slot + delta));
   render();
 }
@@ -136,6 +139,7 @@ function moveSlot(delta: number): void {
 function selectSlot(i: number): void {
   const g = state.game;
   if (g.status !== "playing") return;
+  if (g.rows.length) markHelpSeen();
   g.slot = i;
   render();
 }
@@ -159,6 +163,7 @@ function submit(): void {
   }
   const guess = g.current.join("");
   g.rows.push({ guess, marks: score(guess, g.answer) });
+  if (g.rows.length > 1) markHelpSeen();
   state.revealRow = g.rows.length - 1;
   if (guess === g.answer) g.status = "won";
   else if (g.rows.length >= MAX_GUESSES) g.status = "lost";
@@ -300,15 +305,16 @@ function renderKeyboard(): HTMLElement {
   kb.setAttribute("aria-label", "On-screen keyboard");
   const shifted = shiftOn();
   const playing = g.status === "playing";
-  const possible = playing ? possibleChars(cluesForSlot(g.rows, g.slot)) : null;
+  const clues = playing ? cluesForSlot(g.rows, g.slot) : [];
+  const possible = playing ? possibleChars(clues) : null;
+  // What this box has already been told, painted on the keys that told it.
+  const tried = new Map(clues.map((c) => [keyOf(c.ch).id, c.mark]));
   const hint = el("div", "kb-hint");
   if (playing) {
-    const n = possible!.size;
-    const layer = KEYS.filter((k) => possible!.has(shifted ? k.upper : k.lower)).length;
-    const otherLayer = n - layer;
-    let text = g.rows.length === 0 ? `Slot ${g.slot + 1}: anything goes. Probe the keyboard.` : `Slot ${g.slot + 1}: ${n} character${n === 1 ? "" : "s"} still possible`;
-    if (g.rows.length > 0 && layer === 0 && otherLayer > 0) text += shifted ? " (turn Shift off)" : " (needs Shift)";
-    hint.textContent = text;
+    const flipShift = possible!.size > 0 && !KEYS.some((k) => possible!.has(shifted ? k.upper : k.lower));
+    hint.textContent = coachLine({
+      rows: g.rows, current: g.current, slot: g.slot, left: possible!.size, flipShift, shifted, touch: TOUCH, fresh: !hasSeenHelp(),
+    });
   }
   kb.append(hint);
 
@@ -327,7 +333,9 @@ function renderKeyboard(): HTMLElement {
     if (possible) {
       if (!mainOk && altOk) b.classList.add("alt-possible");
       else if (!mainOk) b.classList.add("ruled-out");
-      if (mainOk && possible.size <= 12) b.classList.add("hot");
+      if (mainOk && clues.length && possible.size <= 40) b.classList.add("hot");
+      const mark = tried.get(k.id);
+      if (mark && mark !== "case") b.classList.add("tried", `m-${mark}`);
     }
     b.setAttribute("aria-label", `${main}${possible && !possible.has(main) ? ", ruled out" : ""}`);
     b.onclick = () => typeChar(main);
@@ -394,7 +402,6 @@ function openDialog(kind: "help" | "stats"): void {
 function closeDialog(): void {
   document.querySelector(".overlay")?.remove();
   app.inert = false;
-  if (!hasSeenHelp()) markHelpSeen();
 }
 
 function dialogOpen(): boolean {
@@ -414,27 +421,19 @@ function exampleRow(guess: string, answer: string): HTMLElement {
 
 function helpContent(): HTMLElement[] {
   const h = el("h2", "", "How to play");
-  const p1 = el("p", "", `Guess the hidden 5-character string in ${MAX_GUESSES} tries. Any keys count as a guess: letters, digits and symbols, upper or lower case. There is no dictionary.`);
-  const p2 = el("p", "", "Each slot is coloured by how far your key is from the right key on a QWERTY keyboard:");
+  const p1 = el("p", "", `Find the 5 hidden characters in ${MAX_GUESSES} tries. You can type any keys: it doesn't have to be a word.`);
+  const p2 = el("p", "", "The colours show how far your key is from the right one on the keyboard:");
   const list = el("ul", "help-legend");
   for (const m of MARKS) {
     const li = el("li");
     li.append(el("span", `swatch m-${m}`, MARK_TAG[m]), el("span", "", MARK_LABEL[m]));
     list.append(li);
   }
-  const p3 = el("p", "");
-  p3.innerHTML =
-    "<strong>Blue</strong> means you pressed the right key but with the wrong Shift: <code>a</code> for <code>A</code>, or <code>1</code> for <code>!</code>. Distance ignores Shift, so <code>s</code> and <code>S</code> are both 1 away from <code>a</code>.";
-  const p4 = el("p", "");
-  p4.innerHTML =
-    "<strong>Slots never talk to each other.</strong> There is no “right character, wrong place” colour. Each slot only tells you about its own answer.";
-  const p5 = el("p", "", "Example: the answer is Paris.");
+  const p3 = el("p", "", "If the answer is Paris, this guess looks like this:");
   const ex = exampleRow("iArug", "Paris");
-  const p6 = el("p", "small", "i is 2 keys from P · A is the right key with the wrong Shift · r is exact · u is 1 key from i · g is 3+ keys from s.");
-  const p7 = el("p", "");
-  p7.innerHTML =
-    "Select a slot and the on-screen keyboard dims every key that can no longer be its answer. Use <strong>⇧ Shift</strong> (or hold Shift on your keyboard) for capitals and symbols. Answers are mostly everyday words, some places with capitals, and a few with digits or symbols like <code>e=mc2</code>. A new daily puzzle starts at local midnight.";
-  return [h, p1, p2, list, p3, p4, p5, ex, p6, p7];
+  const p4 = el("p", "", "Each box only tells you about itself. Pick a box and the keys it could still be stay lit.");
+  const p5 = el("p", "small", "Most answers are words. A few have a capital, a number or a symbol, like e=mc2. There is a new daily puzzle at midnight.");
+  return [h, p1, p2, list, p3, ex, p4, p5];
 }
 
 function statsContent(): HTMLElement[] {
@@ -585,4 +584,3 @@ document.addEventListener("visibilitychange", () => {
 
 state.game = newGame("daily");
 render();
-if (!hasSeenHelp()) openDialog("help");

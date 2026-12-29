@@ -304,9 +304,12 @@ code {
   gap: 6px;
 }
 .kb-hint {
-  min-height: 1.1em;
-  font-size: 0.78rem;
-  color: var(--muted);
+  min-height: 1.3em;
+  padding: 0 6px;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text);
 }
 .keys {
   position: relative;
@@ -365,6 +368,29 @@ code {
 .key.hot {
   background: #56606f;
   box-shadow: inset 0 0 0 2px #8fa0b8;
+}
+/* A key this box has already tried, in the colour it earned. */
+.key.tried {
+  opacity: 0.85;
+}
+.key.tried.m-near1,
+.key.tried.m-near2 {
+  background: var(--near1);
+  color: #1b1b1b;
+}
+.key.tried.m-near2 {
+  background: var(--near2);
+}
+.key.tried.m-far {
+  background: #6b302d;
+  color: #e9c9c7;
+}
+.key.tried.m-exact {
+  background: var(--exact);
+  color: #fff;
+}
+.key.tried .key-alt {
+  color: inherit;
 }
 .key.wide {
   font-family: inherit;
@@ -547,5 +573,17 @@ code {
   }
   .board {
     gap: 4px;
+  }
+}
+
+/* The line above the keyboard keeps the keyboard's width and room for two lines, so nothing shifts as it changes. */
+.kb-hint {
+  width: calc(12.5 * var(--u));
+}
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
+  .kb-hint {
+    display: grid;
+    align-items: end;
+    min-height: 2.6em;
   }
 }
